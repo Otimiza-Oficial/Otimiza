@@ -14,8 +14,8 @@ O dono quer as notas escritas como **correção de bugs**. O cliente lê no celu
   efeito.
 - Confira no código cada instrução que a nota dá (o nome do item no Histórico, o caminho na tela). Na 1.0.5 uma
   instrução ("aplique de novo") estava errada.
-- Seção nova acima da anterior, depois de `---`; o histórico fica. Nomes dos instaladores `Otimiza_4.0.X_...`.
-- Título: `Otimiza 1.0.X <resumo curto> (4.0.X)`.
+- Seção nova acima da anterior, depois de `---`; o histórico fica. Nomes dos instaladores `Otimiza_5.0.X_...`.
+- Título: `Otimiza 1.0.X <resumo curto> (5.0.X)`.
 
 ## Saída
 O texto pronto e a lista de instruções conferidas (arquivo:linha de cada uma).

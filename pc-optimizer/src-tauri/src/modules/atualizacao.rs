@@ -65,19 +65,29 @@ pub fn comparar(instalada: &str, publicada: &str) -> Comparacao {
 /// atualização, o instalador e o histórico do desfazer da 3.x dependem de a versão nunca descer.
 const DESLOCAMENTO_DA_NOVA_GERACAO: u32 = 3;
 
-/// "4.0.0" → "1.0", "4.1.2" → "1.1.2". Da 3.x para trás o número é o mesmo que o cliente conheceu. Correção zero sai
-/// da exibição, como em "Otimiza 1.0". Ilegível é `None`, nunca um número inventado.
+/// O lançamento oficial (1/12/2026) recomeça a contagem em "1.0.0", depois da 1.0.15 (4.0.15). Pelo mesmo motivo o
+/// número interno sobe para 5.0.0 em vez de descer: quem tem a 4.0.15 continua sendo avisado da 5.0.1.
+const MAIOR_DO_LANCAMENTO: u32 = 5;
+const DESLOCAMENTO_DO_LANCAMENTO: u32 = 4;
+
+/// "4.0.0" → "1.0", "4.1.2" → "1.1.2"; do lançamento em diante sempre com três partes: "5.0.0" → "1.0.0", "5.0.1" →
+/// "1.0.1". Da 3.x para trás o número é o mesmo que o cliente conheceu (a tag `v1.0.0` do lançamento sai "1.0.0",
+/// como o nome do release). Ilegível é `None`, nunca um número inventado.
 pub fn de_exibicao(versao: &str) -> Option<String> {
     let partes = normalizar(versao)?;
     let maior = partes[0];
+    let menor = partes.get(1).copied().unwrap_or(0);
+    let correcao = partes.get(2).copied().unwrap_or(0);
+
+    if maior >= MAIOR_DO_LANCAMENTO {
+        return Some(format!("{}.{menor}.{correcao}", maior - DESLOCAMENTO_DO_LANCAMENTO));
+    }
+
     let exibida_maior = if maior > DESLOCAMENTO_DA_NOVA_GERACAO {
         maior - DESLOCAMENTO_DA_NOVA_GERACAO
     } else {
         maior
     };
-
-    let menor = partes.get(1).copied().unwrap_or(0);
-    let correcao = partes.get(2).copied().unwrap_or(0);
 
     Some(if correcao == 0 {
         format!("{exibida_maior}.{menor}")
@@ -167,6 +177,29 @@ mod tests {
         assert_eq!(de_exibicao("5.3.0").as_deref(), Some("2.3"));
         assert_eq!(de_exibicao("3.6.0").as_deref(), Some("3.6"));
         assert_eq!(de_exibicao("sei lá"), None);
+    }
+
+    #[test]
+    fn o_lancamento_aparece_como_1_0_0() {
+        assert_eq!(de_exibicao("5.0.0").as_deref(), Some("1.0.0"));
+        assert_eq!(de_exibicao("v5.0.1").as_deref(), Some("1.0.1"));
+        assert_eq!(de_exibicao("5.1.0").as_deref(), Some("1.1.0"));
+        assert_eq!(de_exibicao("6.0.0").as_deref(), Some("2.0.0"));
+        // A tag do lançamento.
+        assert_eq!(de_exibicao("v1.0.0").as_deref(), Some("1.0.0"));
+        // A 1.0.15 instalada continua se vendo como 1.0.15.
+        assert_eq!(de_exibicao("4.0.15").as_deref(), Some("1.0.15"));
+    }
+
+    /// O lançamento sai com a tag `v1.0.0` e o executável 5.0.0. Ninguém pode ver aviso falso por ela, e quem está na
+    /// 1.0.14/1.0.15 (4.0.x) ou no lançamento (5.0.0) tem que ser avisado da próxima, que sai com a tag `v5.0.1`.
+    #[test]
+    fn o_lancamento_nao_corta_o_aviso_de_ninguem() {
+        for instalada in ["4.0.14", "4.0.15", "5.0.0"] {
+            assert_eq!(comparar(instalada, "v1.0.0"), Comparacao::NaoHaNova, "{instalada}");
+            assert_eq!(comparar(instalada, "v5.0.1"), Comparacao::HaVersaoNova, "{instalada}");
+        }
+        assert_eq!(comparar("4.0.15", "5.0.0"), Comparacao::HaVersaoNova);
     }
 
     /// O número interno da Nova Geração tem que ser maior que o da 3.x, senão quem está na 3.6 nunca é avisado.

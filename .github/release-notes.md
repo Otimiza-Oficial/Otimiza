@@ -8,13 +8,65 @@ resultado é que não mudou nada.
 |---|---|
 | `Otimiza-instalador.exe` | **Comece por este.** Instalador comum, em português |
 | `Otimiza-instalador.exe.sha256` | A soma do instalador, para conferir que o arquivo chegou inteiro |
-| `Otimiza_4.0.15_x64-setup.exe` | O mesmo instalador, com o número da versão no nome |
-| `Otimiza_4.0.15_x64_pt-BR.msi` | Para instalação em rede ou por política de empresa (agora em português) |
+| `Otimiza_5.0.0_x64-setup.exe` | O mesmo instalador, com o número da versão no nome |
+| `Otimiza_5.0.0_x64_pt-BR.msi` | Para instalação em rede ou por política de empresa (agora em português) |
 
 Windows 10 ou 11, 64 bits. A sua chave continua valendo: ela é presa ao
 computador, não à versão. Se o Otimiza disser que a sua chave é do sistema de
 licenças antigo, fale no suporte com o código da máquina: a chave nova sai sem
 custo.
+
+---
+
+# 1.0.0: Lançamento oficial
+
+Esta é a versão de lançamento do Otimiza: a **1.0.0** (número interno 5.0.0). É o mesmo programa da 1.0.15, publicado
+como a primeira versão oficial. Quem já tem a 1.0.14 ou a 1.0.15 não precisa reinstalar: o aviso de versão nova
+continua valendo e aparece na próxima atualização. Quem estiver numa 1.0 anterior pode instalar esta por cima.
+
+## O que o Otimiza faz
+
+- **Mede antes de mexer:** lê o seu PC (processador, placa, memória, monitor, Windows) e mede o jogo com o PresentMon:
+  FPS médio, 1% pior e trancos por minuto.
+- **Otimizar agora:** aplica só os ajustes do Windows que fazem sentido no seu PC, cada um com o que pode dar errado e
+  com o valor de antes guardado. Tudo fica no Histórico, de onde dá para desfazer um por um ou tudo de uma vez; o
+  desinstalador devolve o que o Otimiza mudou.
+- **Prova com número:** mede de novo depois e mostra o resultado, inclusive quando ele é zero.
+- **Jogo liso:** trava o FPS numa fração dos Hz do monitor para o ritmo dos quadros ficar regular.
+- **Frame Boost:** gera quadros entre os do jogo (2× e Auto) para encher os Hz do monitor, com escala e nitidez.
+- **Turbo e Modo jogo:** deixam o jogo mais leve enquanto ele está aberto (energia, prioridade e programas em segundo
+  plano), com a prova do Turbo para conferir no seu PC.
+- **Rede:** ping com a internet ocupada (bufferbloat), quem está usando a internet por programa e o ping dos
+  servidores do FiveM.
+- **Jogos com painel próprio:** FiveM, Valorant e CS2, entre outros.
+
+## O que mudou desde a 1.0.14
+
+- **Frame Boost:** o mouse não some mais com a escala ligada; sem microtravadas quando o jogo está perto dos Hz do
+  monitor (ele sai da frente e diz por quê); botão "Travar em 72" para dobrar liso num monitor de 144 Hz; o 2× não
+  esbarra mais no teto do Jogo liso.
+- **Modo jogo no FiveM:** fica ligado a partida inteira, em vez de desligar e religar a cada poucos segundos.
+- **Desfazer tudo:** não trava mais numa tarefa agendada que o próprio programa já trocou, e só devolve o que o Otimiza
+  mudou.
+- **Licença e versão:** a barra não mostra mais "compilação local" na versão oficial; aviso de chave vencida com a data
+  e o que fazer.
+
+O detalhe de cada correção está na seção da 1.0.15, logo abaixo.
+
+## O que medimos
+
+Num PC de teste (i3-10100F, GTX 1650, monitor de 180 Hz), com um jogo de teste em Direct3D 11 e o PresentMon,
+30 segundos por rodada:
+
+- **Teto de FPS em metade dos Hz:** com o jogo solto a cerca de 137 FPS, o tempo entre um quadro e outro na tela
+  variava 2,57 ms. Travado em 90, a variação caiu para 0,02 ms.
+- **Frame Boost 2× sobre essa base:** 89,6 quadros reais por segundo viraram 179,2 na tela.
+- **Ajustes do Windows ("Otimizar agora"):** nesse PC, que já vinha ajustado, o FPS não mudou de forma mensurável. Não
+  prometemos FPS a mais por eles; o Otimiza mede o seu PC antes e depois e mostra o resultado.
+
+O instalador ainda não tem assinatura digital: o Windows pode mostrar o aviso do SmartScreen ("O Windows protegeu o
+computador"). Toque em "Mais informações" e em "Executar assim mesmo". Para conferir o arquivo, compare a soma de
+`Otimiza-instalador.exe.sha256` com a do arquivo baixado.
 
 ---
 

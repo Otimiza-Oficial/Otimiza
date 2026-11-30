@@ -16,7 +16,7 @@ import { cn } from "@/lib/cn";
 import { codigoValido, formatarData } from "@/lib/licenca";
 import { formatarDataHora, useUltimaRelease } from "@/lib/release";
 import { useLicencaAtiva, useOnboarding } from "@/lib/sessao";
-import { links, VERSAO_EXIBIDA } from "@/lib/site";
+import { links, VERSAO_EXIBIDA, versaoDeExibicao } from "@/lib/site";
 
 /*
  * Dois estados que não se misturam: quem acabou de entrar vê o que falta; quem tem máquina e chave conferida vê o painel.
@@ -33,7 +33,8 @@ export function VisaoGeral() {
 
   const temMaquina = codigoValido(codigo);
   const configurado = temMaquina && Boolean(licenca);
-  const versao = release.estado === "ok" ? release.release.versao : release.estado === "falhou" ? release.versaoConhecida : null;
+  const interna = release.estado === "ok" ? release.release.versao : release.estado === "falhou" ? release.versaoConhecida : null;
+  const versao = interna ? versaoDeExibicao(interna) : null;
 
   const atualizar = () => {
     setAtualizando(true);

@@ -166,7 +166,7 @@ const demo: {
   biblioteca: ResumoDoJogo[];
   instalados: JogoDaLoja[];
 } = {
-  versao: { interna: "4.0.0", exibida: "1.0", oficial: true },
+  versao: { interna: "5.0.0", exibida: "1.0.0", oficial: true },
   hardware: {
     processador: "Intel Core i3-10100F",
     nucleos_logicos: 8,
@@ -1300,7 +1300,7 @@ export const ponte = {
   versaoMaisNova: (): Promise<AvisoDeVersao> =>
     noTauri
       ? commands.versaoMaisNova()
-      : Promise.resolve({ comparacao: "NaoHaNova", versao_publicada: "4.0.0", versao_publicada_exibida: "1.0", pagina: null }),
+      : Promise.resolve({ comparacao: "NaoHaNova", versao_publicada: "v1.0.0", versao_publicada_exibida: "1.0.0", pagina: null }),
   relatorioDeSuporte: (): Promise<string> =>
     noTauri ? commands.relatorioDeSuporte() : Promise.resolve("Relatório de suporte (demonstração)."),
   /** Salva o registro do Otimiza em Downloads (sem o nome do usuário) e devolve o caminho. */

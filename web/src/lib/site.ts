@@ -13,10 +13,10 @@ export const site = {
    * O número do botão de baixar: primeiro a tag v<versao>, depois este arquivo.
    * links.baixar aponta para releases/latest; subir antes faria o botão prometer uma versão e entregar a anterior.
    *
-   * Nova Geração: por dentro 4.0.0, para o cliente "1.0" (regra do plano: exibida = (maior − 3).menor). O site só
-   * mostra a exibida, por `versaoDeExibicao`.
+   * Nova Geração: por dentro 4.0.0, para o cliente "1.0" (regra do plano: exibida = (maior − 3).menor). Lançamento
+   * oficial: por dentro 5.0.0, para o cliente "1.0.0". O site só mostra a exibida, por `versaoDeExibicao`.
    */
-  versao: "4.0.0",
+  versao: "5.0.0",
 } as const;
 
 export const links = {
@@ -37,16 +37,18 @@ export const nav = [
 
 /**
  * A versão como o cliente a vê. Da 4.0.0 em diante, a Nova Geração recomeça a contagem: 4.0.0 → "1.0",
- * 4.1.2 → "1.1.2". Antes disso (3.x) o número é o de sempre.
+ * 4.1.2 → "1.1.2". O lançamento oficial (5.0.0, tag v1.0.0) recomeça de novo, sempre com três partes: 5.0.0 →
+ * "1.0.0", 5.0.1 → "1.0.1". Antes disso (3.x, e a tag v1.0.0) o número é o de sempre. Igual a `de_exibicao` no app.
  */
 export function versaoDeExibicao(interna: string): string {
   const [maior, menor = "0", correcao = "0"] = interna.replace(/^v/, "").split(".");
   const m = Number(maior);
   if (!Number.isFinite(m) || m < 4) return interna.replace(/^v/, "");
+  if (m >= 5) return `${m - 4}.${menor}.${correcao}`;
   return `${m - 3}.${menor}${correcao !== "0" ? `.${correcao}` : ""}`;
 }
 
-/** "1.0" — o nome da versão atual em todo texto do site. */
+/** "1.0.0" — o nome da versão atual em todo texto do site. */
 export const VERSAO_EXIBIDA = versaoDeExibicao(site.versao);
 
 /*

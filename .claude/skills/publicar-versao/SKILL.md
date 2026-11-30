@@ -10,20 +10,28 @@ vale para a próxima.
 
 ## Números
 
-Versão interna `4.0.X` = versão que o cliente vê `1.0.X` (a 4.0.0 é a "1.0").
-Tag: `v4.0.X`.
+Do lançamento oficial (1/12/2026) em diante: versão interna `5.0.X` = versão
+que o cliente vê `1.0.X`. Tag: `v5.0.X` (a interna). O lançamento em si saiu
+com a tag `v1.0.0` e o executável 5.0.0, por exceção única na esteira.
+
+**Nunca crie outra tag `v1.0.X`:** o aviso de atualização compara o número do
+executável (4.0.15, 5.0.0...) com a tag do latest, e quem tem a 4.0.x ou a
+5.0.x não veria uma `v1.0.1`. A esteira recusa (tag tem que bater com o
+Cargo.toml).
+
+Antes do lançamento: interna `4.0.X` = exibida `1.0.X` (a 4.0.0 é a "1.0").
 
 ## 1. Os 7 arquivos (a partir da raiz `Otimiza-novo`)
 
 | Arquivo | O que muda |
 |---|---|
-| `pc-optimizer/package.json` | `"version": "4.0.X"` |
+| `pc-optimizer/package.json` | `"version": "5.0.X"` |
 | `pc-optimizer/package-lock.json` | `"version"` nas linhas 3 e 9 (só essas duas) |
-| `pc-optimizer/src-tauri/Cargo.toml` | `version = "4.0.X"` |
+| `pc-optimizer/src-tauri/Cargo.toml` | `version = "5.0.X"` |
 | `pc-optimizer/src-tauri/Cargo.lock` | o bloco `name = "pc-optimizer"` / `version` |
-| `pc-optimizer/src-tauri/tauri.conf.json` | `"version": "4.0.X"` |
-| `.github/release-titulo.txt` | `Otimiza 1.0.X <resumo curto> (4.0.X)` |
-| `.github/release-notes.md` | nomes `Otimiza_4.0.X_x64-setup.exe` e `Otimiza_4.0.X_x64_pt-BR.msi`; seção nova `# 1.0.X: ...` acima da anterior, depois de `---` (o histórico fica) |
+| `pc-optimizer/src-tauri/tauri.conf.json` | `"version": "5.0.X"` |
+| `.github/release-titulo.txt` | `Otimiza 1.0.X <resumo curto> (5.0.X)` |
+| `.github/release-notes.md` | nomes `Otimiza_5.0.X_x64-setup.exe` e `Otimiza_5.0.X_x64_pt-BR.msi`; seção nova `# 1.0.X: ...` acima da anterior, depois de `---` (o histórico fica) |
 
 Faça por script que **conta as ocorrências antes de trocar** (`assert
 s.count(a) == 1`) e preserva o fim de linha (`newline=""`). Escreva o script
@@ -46,24 +54,24 @@ Histórico).
 
 ```
 git push origin ui/premium
-gh pr create --base main --head ui/premium --title "1.0.X (4.0.X): ..." --body "..."
+gh pr create --base main --head ui/premium --title "1.0.X (5.0.X): ..." --body "..."
 gh pr checks <n> --watch --interval 30
 gh pr merge <n> --merge
 git fetch origin
-git tag -a v4.0.X origin/main -m "Otimiza 1.0.X (4.0.X)"
-git push origin v4.0.X
+git tag -a v5.0.X origin/main -m "Otimiza 1.0.X (5.0.X)"
+git push origin v5.0.X
 gh run list --workflow "Publicar versão" --limit 1
 ```
 
 A esteira leva ~26 min. Acompanhe em segundo plano
 (`gh run watch <id> --exit-status`) e confira:
-`gh release view v4.0.X --json isDraft,assets` → não rascunho, com
-`Otimiza-instalador.exe`, `.sha256`, `Otimiza_4.0.X_x64-setup.exe` e
-`Otimiza_4.0.X_x64_pt-BR.msi`.
+`gh release view v5.0.X --json isDraft,assets` → não rascunho, com
+`Otimiza-instalador.exe`, `.sha256`, `Otimiza_5.0.X_x64-setup.exe` e
+`Otimiza_5.0.X_x64_pt-BR.msi`.
 
 ## 4. Depois
 
 Avise o dono com o link
-`https://github.com/Otimiza-Oficial/Otimiza/releases/tag/v4.0.X` e o que
+`https://github.com/Otimiza-Oficial/Otimiza/releases/tag/v5.0.X` e o que
 precisa ser testado no jogo. O aviso no Discord (`/aviso-versao`) é o dono quem
 manda.
