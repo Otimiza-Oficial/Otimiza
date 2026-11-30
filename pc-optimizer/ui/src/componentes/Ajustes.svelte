@@ -186,7 +186,11 @@
       })
       .catch(() => {});
     ponte.versao().then((v) => (versao = v)).catch(() => {});
-    ponte.versaoMaisNova().then((a) => (aviso = a)).catch(() => {});
+    // Falha na consulta é "não sei", nunca "é a mais nova".
+    ponte
+      .versaoMaisNova()
+      .then((a) => (aviso = a))
+      .catch(() => (aviso = { comparacao: "NaoSei", versao_publicada: null, versao_publicada_exibida: null, pagina: null }));
   });
 
   async function gravarSobreposicao(modo: ModoDaSobreposicao, canto: CantoDaSobreposicao, comFb: boolean) {
@@ -473,11 +477,13 @@
             <span class="apoio">Compilação local: sem a conferência online da licença. Para cliente, use o instalador publicado.</span>
           {/if}
           <span class="apoio">
-            {aviso?.comparacao === "HaVersaoNova"
-              ? `A ${aviso.versao_publicada_exibida ?? aviso.versao_publicada} já saiu`
-              : aviso?.comparacao === "NaoSei"
-                ? "Não consegui conferir se há versão nova"
-                : "É a mais nova"}
+            {!aviso
+              ? "Conferindo se há versão nova…"
+              : aviso.comparacao === "HaVersaoNova"
+                ? `A ${aviso.versao_publicada_exibida ?? aviso.versao_publicada} já saiu: baixe o instalador na página e rode por cima, suas configurações ficam`
+                : aviso.comparacao === "NaoSei"
+                  ? "Não consegui conferir se há versão nova. Confira a internet e abra os Ajustes de novo"
+                  : "É a mais nova"}
           </span>
         </span>
         {#if aviso?.comparacao === "HaVersaoNova" && aviso.pagina}

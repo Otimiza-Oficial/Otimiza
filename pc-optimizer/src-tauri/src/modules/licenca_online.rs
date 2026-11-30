@@ -66,7 +66,7 @@ impl Falta {
             Falta::Vencido { em } => format!(
                 "A confirmação desta licença venceu em {}. Conecte o computador à internet e abra o \
                  Otimiza de novo para renovar.",
-                em
+                super::licenca::data_br(em)
             ),
             Falta::Revogada { motivo } => format!(
                 "Esta licença foi desativada ({}). Se você comprou e acha que é engano, fale no suporte com o \

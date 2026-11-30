@@ -77,7 +77,11 @@ impl Recusa {
                  máquina que a gente emite outra."
                 .to_string(),
 
-            Recusa::Expirada { em } => format!("Esta chave venceu em {}.", em),
+            Recusa::Expirada { em } => format!(
+                "Esta chave venceu em {}. Para continuar com as correções, renove no Discord mandando o código \
+                 desta máquina: a chave nova sai para este mesmo computador.",
+                data_br(em)
+            ),
 
             Recusa::MaquinaDesconhecida => "Não foi possível identificar este computador, \
                  então não dá para conferir a chave. Isso costuma acontecer em máquina \
@@ -90,6 +94,13 @@ impl Recusa {
                 .to_string(),
         }
     }
+}
+
+/// "2026-01-01" → "01/01/2026": a data como o cliente lê. Fora do formato, o texto vai como veio.
+pub fn data_br(iso: &str) -> String {
+    chrono::NaiveDate::parse_from_str(iso.trim(), "%Y-%m-%d")
+        .map(|d| d.format("%d/%m/%Y").to_string())
+        .unwrap_or_else(|_| iso.to_string())
 }
 
 pub fn desmontar(chave: &str) -> Result<(Vec<u8>, Vec<u8>), Recusa> {
@@ -617,7 +628,14 @@ mod tests {
             em: "2026-01-01".to_string()
         }
         .explicacao()
-        .contains("2026-01-01"));
+        .contains("01/01/2026"));
+        assert!(Recusa::Expirada {
+            em: "2026-01-01".to_string()
+        }
+        .explicacao()
+        .contains("renove"));
+        assert_eq!(data_br("2026-12-31"), "31/12/2026");
+        assert_eq!(data_br("sei lá"), "sei lá");
     }
 
     #[test]
