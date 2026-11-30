@@ -71,8 +71,9 @@ const MAIOR_DO_LANCAMENTO: u32 = 5;
 const DESLOCAMENTO_DO_LANCAMENTO: u32 = 4;
 
 /// "4.0.0" → "1.0", "4.1.2" → "1.1.2"; do lançamento em diante sempre com três partes: "5.0.0" → "1.0.0", "5.0.1" →
-/// "1.0.1". Da 3.x para trás o número é o mesmo que o cliente conheceu (a tag `v1.0.0` do lançamento sai "1.0.0",
-/// como o nome do release). Ilegível é `None`, nunca um número inventado.
+/// "1.0.1". A tag `v1.0.0` do lançamento já é o número exibido e sai "1.0.0", como o nome do release (a linha 1.x
+/// antiga nunca volta a ser a mais nova). Da 3.x para trás, o número que o cliente conheceu. Ilegível é `None`, nunca
+/// um número inventado.
 pub fn de_exibicao(versao: &str) -> Option<String> {
     let partes = normalizar(versao)?;
     let maior = partes[0];
@@ -81,6 +82,9 @@ pub fn de_exibicao(versao: &str) -> Option<String> {
 
     if maior >= MAIOR_DO_LANCAMENTO {
         return Some(format!("{}.{menor}.{correcao}", maior - DESLOCAMENTO_DO_LANCAMENTO));
+    }
+    if maior == 1 {
+        return Some(format!("1.{menor}.{correcao}"));
     }
 
     let exibida_maior = if maior > DESLOCAMENTO_DA_NOVA_GERACAO {
@@ -174,7 +178,7 @@ mod tests {
     fn a_nova_geracao_aparece_como_1_0_e_o_passado_fica_igual() {
         assert_eq!(de_exibicao("4.0.0").as_deref(), Some("1.0"));
         assert_eq!(de_exibicao("v4.1.2").as_deref(), Some("1.1.2"));
-        assert_eq!(de_exibicao("5.3.0").as_deref(), Some("2.3"));
+        assert_eq!(de_exibicao("5.3.0").as_deref(), Some("1.3.0"));
         assert_eq!(de_exibicao("3.6.0").as_deref(), Some("3.6"));
         assert_eq!(de_exibicao("sei lá"), None);
     }
