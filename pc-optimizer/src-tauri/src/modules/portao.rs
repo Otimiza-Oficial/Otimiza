@@ -248,6 +248,25 @@ pub struct GovernadorNoJogo {
 
 /// Partida curta demais ou medição que falha não pode virar governador agindo sem prova indefinidamente.
 pub const SESSOES_AGINDO_SEM_MEDICAO: usize = 3;
+
+/// Duas "sessões agindo" mais perto que isto são a mesma partida.
+const SESSAO_MINIMA_S: u64 = 300;
+
+/// **Pura.** As sessões agindo sem as fantasmas: até a 1.0.15 o governador do FiveM era recriado a cada 6 s (ver
+/// `gamemode::pid_da_passada`), e cada recriação anotava uma sessão — três em vinte segundos já prendiam o jogo em
+/// comparação. Fica a primeira de cada partida; vale também para o que ficou gravado no `portao.json` de quem foi
+/// afetado.
+pub fn sessoes_reais(sessoes: &[u64]) -> Vec<u64> {
+    let mut ordenadas = sessoes.to_vec();
+    ordenadas.sort_unstable();
+    let mut reais: Vec<u64> = Vec::new();
+    for t in ordenadas {
+        if reais.last().is_none_or(|&u| t.saturating_sub(u) >= SESSAO_MINIMA_S) {
+            reais.push(t);
+        }
+    }
+    reais
+}
 const SESSOES_GUARDADAS: usize = 10;
 
 impl GovernadorNoJogo {
@@ -336,7 +355,7 @@ pub fn rodada_do_governador(
         .unwrap_or(0);
     let agindo_sem_medicao = vigilia
         .map(|g| {
-            g.sessoes_agindo
+            sessoes_reais(&g.sessoes_agindo)
                 .iter()
                 .filter(|&&t| t > ultima_marca)
                 .count()
@@ -409,6 +428,7 @@ pub fn observar_governador(
     if agindo {
         let s = &mut e.governador[i].sessoes_agindo;
         s.push(agora);
+        *s = sessoes_reais(s);
         let excesso = s.len().saturating_sub(SESSOES_GUARDADAS);
         s.drain(..excesso);
     }
@@ -817,6 +837,31 @@ mod testes {
     }
 
     #[test]
+    fn sessoes_fantasmas_de_seis_em_seis_segundos_contam_como_uma() {
+        // O `portao.json` do dono (28/11): recriações a 6-7 s umas das outras.
+        let gravado = [1791599876, 1791599882, 1791599889, 1791657854, 1791657867, 1791657874];
+        assert_eq!(sessoes_reais(&gravado), vec![1791599876, 1791657854]);
+        assert_eq!(sessoes_reais(&[30, 10, 20]), vec![10], "fora de ordem também");
+        assert!(sessoes_reais(&[]).is_empty());
+
+        // Uma partida de verdade e duas fantasmas dela: abaixo das 3 sem medição, o lado com dado manda (age).
+        use GovernadorNaPartida::*;
+        let mut e = estado_com(None);
+        e.governador[0].sessoes_agindo = vec![1000, 1006, 1013];
+        let ms = vec![g(1, 100.0, Absteve)];
+        assert!(matches!(
+            rodada_do_governador(Some(&e), "fivem_", Some(&ms), true),
+            Rodada::Agir
+        ));
+        // Três partidas reais sem medição seguem forçando a comparação.
+        e.governador[0].sessoes_agindo = vec![1000, 2000, 3000];
+        assert!(matches!(
+            rodada_do_governador(Some(&e), "fivem_", Some(&ms), true),
+            Rodada::Comparar
+        ));
+    }
+
+    #[test]
     fn sem_medicao_o_governador_nao_age() {
         let vazio = Estado::default();
         assert!(matches!(
@@ -887,19 +932,19 @@ mod testes {
         };
         assert!(matches!(
             rodada_do_governador(
-                Some(&com_sessoes(vec![200, 300])),
+                Some(&com_sessoes(vec![2000, 3000])),
                 "fivem_",
                 Some(&ms),
                 true
             ),
             Rodada::Agir
         ));
-        let travado = com_sessoes(vec![200, 300, 400]);
+        let travado = com_sessoes(vec![2000, 3000, 4000]);
         assert!(matches!(
             rodada_do_governador(Some(&travado), "fivem_", Some(&ms), true),
             Rodada::Comparar
         ));
-        let ms2 = vec![g(100, 140.0, Absteve), g(500, 139.0, Absteve)];
+        let ms2 = vec![g(100, 140.0, Absteve), g(5000, 139.0, Absteve)];
         assert!(matches!(
             rodada_do_governador(Some(&travado), "fivem_", Some(&ms2), true),
             Rodada::Agir

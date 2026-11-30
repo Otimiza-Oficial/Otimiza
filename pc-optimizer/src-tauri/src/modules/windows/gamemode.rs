@@ -257,8 +257,26 @@ fn governador_para(jogo: &str, pid: u32) -> (Governador, Option<String>) {
     (Governador::novo(modo, Some(processo), pid), aviso)
 }
 
+/// **Pura.** O número que a passada usa: o da sessão enquanto o processo dela vive. Com o jogo fora da frente, a
+/// procura cai na lista de processos, e o FiveM tem vários com o mesmo prefixo (o jogo, o navegador, o filho da
+/// Steam), cada passada pegando um. Até a 1.0.15 cada troca devolvia e recriava o governador a cada 6 s: ele
+/// nunca guardava o que viu, a partida de comparação nunca era marcada, e cada recriação gravava uma "sessão
+/// agindo" no portão — dez em um minuto, e o portão prendia o jogo em comparação para sempre (log do dono, 28/11).
+pub fn pid_da_passada(da_sessao: Option<u32>, visto: u32, sessao_viva: bool) -> u32 {
+    match da_sessao {
+        Some(p) if p != visto && sessao_viva => p,
+        _ => visto,
+    }
+}
+
 fn passar(guarda: &mut Option<Governador>, jogo: &str, pid: u32) -> Vec<String> {
     let mut frases = Vec::new();
+    let pid = match guarda.as_ref().map(|g| g.jogo_pid()) {
+        Some(p) if p != pid => {
+            pid_da_passada(Some(p), pid, crate::plataforma::sessao::processo_vivo(p))
+        }
+        _ => pid,
+    };
 
     // Outro jogo sem o fechamento visto: devolve a sessão velha antes de começar a nova.
     if guarda.as_ref().is_some_and(|g| g.jogo_pid() != pid) {
@@ -750,6 +768,15 @@ mod tests {
     /// O governador é um só para o processo inteiro: o teste que o envenena de propósito põe um governador lá dentro
     /// por um instante, e os que esperam "nenhum ligado" rodando junto viam esse. Os três passam um de cada vez.
     static SERIE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// Log do dono, 28/11: "Partida de comparação" a cada 6 s e dez sessões agindo em um minuto no portão.
+    #[test]
+    fn a_sessao_do_governador_nao_troca_de_processo_enquanto_o_jogo_vive() {
+        assert_eq!(pid_da_passada(Some(100), 200, true), 100, "outro FiveM_* da lista: fica a sessão");
+        assert_eq!(pid_da_passada(Some(100), 200, false), 200, "o jogo da sessão fechou: começa outra");
+        assert_eq!(pid_da_passada(Some(100), 100, true), 100);
+        assert_eq!(pid_da_passada(None, 200, false), 200);
+    }
 
     fn em_serie() -> std::sync::MutexGuard<'static, ()> {
         SERIE.lock().unwrap_or_else(|e| e.into_inner())

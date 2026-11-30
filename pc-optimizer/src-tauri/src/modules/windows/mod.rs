@@ -2982,7 +2982,7 @@ fn revert_changes(changes: &[ChangeRecord]) -> Result<(), Vec<String>> {
                 path,
                 name,
                 previously_enabled,
-            } => tasks::definir_estado(path, name, *previously_enabled).map(|_| ()),
+            } => tasks::restaurar(path, name, *previously_enabled),
 
             ChangeRecord::RefreshRate {
                 device,
@@ -4192,6 +4192,45 @@ mod tests {
             original,
             "o registro não voltou ao estado original"
         );
+    }
+
+    /// O "Otimizar agora" no nível padrão (Completo) de ida e volta, NESTA máquina, com uma pausa no meio para medir
+    /// o jogo com o lote valendo. Histórico em memória: o `changes.json` de quem roda não é tocado. Termina com cada
+    /// item no estado em que estava e o plano de energia de antes ativo.
+    /// `OTIMIZA_ESPERA_S=90 cargo test --release --lib -- --ignored --nocapture lote_completo_de_ida_e_volta`
+    #[test]
+    #[ignore]
+    fn lote_completo_de_ida_e_volta() {
+        assert!(registry::is_elevated(), "precisa de administrador");
+        let otimizador = WindowsOptimizer::new();
+        let mut log = ChangeLog::em_memoria();
+        let plano_antes = power::active_scheme().ok();
+        let antes: Vec<(&str, OptimizationState)> = catalog::CATALOG
+            .iter()
+            .map(|s| (s.id, otimizador.inspect(s, &log)))
+            .collect();
+
+        let feitos = otimizador.apply_selection(None, Some(niveis::Nivel::Competitivo), &mut log, |_| {});
+        for r in &feitos {
+            println!("aplicar {} → ok={} {}", r.id, r.success, r.message);
+        }
+        let falhas: Vec<&str> = feitos.iter().filter(|r| !r.success).map(|r| r.id.as_str()).collect();
+        if let Ok(sinal) = std::env::var("OTIMIZA_SINAL") {
+            let _ = std::fs::write(sinal, "aplicado");
+        }
+        let espera: u64 = std::env::var("OTIMIZA_ESPERA_S").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        std::thread::sleep(std::time::Duration::from_secs(espera));
+
+        for r in otimizador.revert_all(&mut log, |_| {}) {
+            println!("desfazer {} → ok={} {}", r.id, r.success, r.message);
+            assert!(r.success, "desfazer `{}` falhou: {}", r.id, r.message);
+        }
+        for (id, estado) in &antes {
+            let spec = catalog::CATALOG.iter().find(|s| s.id == *id).unwrap();
+            assert_eq!(&otimizador.inspect(spec, &log), estado, "`{}` não voltou ao estado de antes", id);
+        }
+        assert_eq!(power::active_scheme().ok(), plano_antes, "o plano de energia não voltou");
+        assert!(falhas.is_empty(), "itens que falharam ao aplicar: {:?}", falhas);
     }
 }
 
