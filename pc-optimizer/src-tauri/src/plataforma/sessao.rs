@@ -119,7 +119,7 @@ pub fn comparar(antes: Option<u32>, agora: Option<u32>) -> Mudanca {
 
 /// O processo ainda existe? (Fechou de verdade, e não só saiu da frente.)
 #[cfg(target_os = "windows")]
-fn processo_vivo(pid: u32) -> bool {
+pub(crate) fn processo_vivo(pid: u32) -> bool {
     use sysinfo::{Pid, ProcessesToUpdate, System};
     let mut s = System::new();
     let alvo = Pid::from_u32(pid);
