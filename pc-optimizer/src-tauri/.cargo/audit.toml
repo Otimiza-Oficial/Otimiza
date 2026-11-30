@@ -8,4 +8,10 @@ ignore = [
     # (features = ["json", "rustls"]), e `cargo tree -i quinn-udp --target all` não acha nada: não entra no executável.
     # Tirar daqui quando sair a correção.
     "RUSTSEC-2026-0538",
+    # curve25519-dalek 4.1.3, "Scalar Multiplication Arithmetic Bug in AVX-512 Backend" (corrigida só na 5.1, que pede o
+    # ed25519-dalek 3). O backend AVX-512 só é compilado no Rust nightly (`#[cfg(all(curve25519_dalek_backend = "simd",
+    # nightly))]` em `src/backend/mod.rs`, e o `build.rs` só liga `nightly` no canal nightly); as esteiras compilam no
+    # stable (`dtolnay/rust-toolchain@stable`), então o código com o erro não entra no executável. Tirar daqui ao subir
+    # para o ed25519-dalek 3.
+    "RUSTSEC-2026-0620",
 ]

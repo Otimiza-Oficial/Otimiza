@@ -19,6 +19,7 @@
 
   /** O convite embutido; o Rust devolve o atual quando consegue consultar (o mesmo do pedido de feedback). */
   const CONVITE = "https://discord.gg/ultimus";
+  const SEM_MOTIVO = "A chave não foi aceita. Mande o código do passo 1 no Discord que a gente confere.";
 
   let texto = $state("");
   let ativando = $state(false);
@@ -59,9 +60,11 @@
         ativada = l;
         texto = "";
         onativada?.(l);
-      } else recusa = l.motivo ?? "A chave não foi aceita.";
+      } else recusa = l.motivo ?? SEM_MOTIVO;
     } catch (erro) {
-      recusa = String(erro);
+      // A recusa do Rust já diz o que fazer (vencida, de outra máquina, incompleta); somar uma frase genérica mandava
+      // "confira se copiou tudo" a quem colou uma chave vencida, certinha.
+      recusa = String(erro) || SEM_MOTIVO;
     } finally {
       ativando = false;
     }
@@ -120,7 +123,7 @@
           ></textarea>
           <span id="chave-nota" class="nota">
             {#if recusa}
-              <span class="recusa" role="alert">{recusa} Confira se copiou a chave inteira (do começo ao fim) e se ela é desta máquina; se o problema seguir, mande o código do passo 1 no Discord.</span>
+              <span class="recusa" role="alert">{recusa}</span>
             {:else if leitura === "codigo-da-maquina"}
               <span class="dica">Esse é o código da máquina, o do passo 1. Aqui vai a chave que o bot devolveu.</span>
             {:else if leitura === "incompleta"}

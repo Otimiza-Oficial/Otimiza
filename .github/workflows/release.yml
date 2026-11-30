@@ -204,7 +204,7 @@ jobs:
 
       - name: Testes — sistema e limpeza
         working-directory: pc-optimizer/src-tauri
-        run: "cargo test --lib -- modules::windows::cleanup:: modules::windows::processes:: modules::windows::restore:: modules::windows::firmware:: modules::windows::suspend:: modules::windows::anticheat:: modules::windows::sessao:: modules::windows::suporte:: modules::windows::sysparams:: modules::windows::acessibilidade::"
+        run: "cargo test --lib -- modules::windows::cleanup:: modules::windows::processes:: modules::windows::restore:: modules::windows::firmware:: modules::windows::suspend:: modules::windows::anticheat:: modules::windows::sessao:: modules::windows::suporte:: modules::windows::sysparams:: modules::windows::acessibilidade:: modules::windows::desfazer_seguro::"
 
       - name: Testes — espaço e memória
         working-directory: pc-optimizer/src-tauri
@@ -330,7 +330,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # O atestado online da licença (modules/licenca_online.rs). Vazia (a variável do repositório não criada), o
           # programa não fala com servidor nenhum; só `https://` liga. Não é segredo: é o endereço público da API do bot.
-          OTIMIZA_API_LICENCA: ${{ vars.OTIMIZA_API_LICENCA }}
+          # A variável própria nunca foi criada no repositório, e toda versão publicada saía com "compilação local" na
+          # barra (achado em 30/11/2026 na 1.0.15): cai para a `OTIMIZA_API`, o mesmo endereço que o site usa.
+          OTIMIZA_API_LICENCA: ${{ vars.OTIMIZA_API_LICENCA || vars.OTIMIZA_API }}
           # ID público da aplicação do Discord (o mesmo CLIENT_ID do bot): liga o "Jogando … com o Otimiza".
           OTIMIZA_DISCORD_APP_ID: ${{ vars.OTIMIZA_DISCORD_APP_ID }}
         with:

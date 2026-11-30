@@ -214,7 +214,7 @@ fn toda_falta_explica_o_que_fazer() {
         em: "2026-10-31".to_string()
     }
     .explicacao()
-    .contains("2026-10-31"));
+    .contains("31/10/2026"));
     assert!(Falta::Revogada {
         motivo: "x".to_string()
     }
