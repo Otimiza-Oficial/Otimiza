@@ -18,9 +18,10 @@ custo.
 
 ---
 
-# 1.0.15: Frame Boost sem o mouse sumindo, sem microtravadas e com a mesma nitidez
+# 1.0.15: Frame Boost sem o mouse sumindo e sem microtravadas, Modo jogo no FiveM e Desfazer tudo sem travar
 
-Atualização da 1.0 (número interno 4.0.15). Correção de bugs.
+Versão de lançamento da 1.0 (número interno 4.0.15). Traz tudo o que estava nas versões de teste da 1.0.15 e as
+correções feitas depois delas.
 
 ## Frame Boost
 
@@ -44,8 +45,46 @@ Atualização da 1.0 (número interno 4.0.15). Correção de bugs.
 - **2× e Auto com a mesma cara:** a nitidez que só a escala aplicava vale agora em qualquer modo. Quem preferir a
   imagem sem nitidez escolhe "Desligada" em Nitidez, na tela do Frame Boost.
 
+## O que medimos
+
+Num PC de teste (i3-10100F, GTX 1650, monitor de 180 Hz), com um jogo de teste em Direct3D 11 e o PresentMon,
+30 segundos por rodada:
+
+- **Teto de FPS em metade dos Hz:** com o jogo solto a cerca de 137 FPS, o tempo entre um quadro e outro na tela
+  variava 2,57 ms (a imagem alternava entre quadros curtos e longos). Travado em 90, a variação caiu para 0,02 ms.
+- **Frame Boost 2× sobre essa base:** 89,6 quadros reais por segundo viraram 179,2 na tela.
+- **Ajustes do Windows ("Otimizar agora"):** nesse PC, que já vinha ajustado, o FPS não mudou de forma mensurável. Não
+  prometemos FPS a mais por eles; o Otimiza mede o seu PC antes e depois e mostra o resultado, mesmo quando é zero.
+  O que deixou o jogo liso foi o FPS travado numa fração dos Hz.
+
+## Modo jogo
+
+- **Não agia nunca no FiveM:** com o FiveM atrás de outra janela (por exemplo, o próprio Otimiza), o Modo jogo era
+  desligado e religado a cada poucos segundos. A partida de comparação nunca terminava, e o FiveM ficava preso em
+  "Partida de comparação" (o Modo jogo sem mexer em nada) em toda partida. Agora ele fica ligado a partida inteira, e
+  as sessões repetidas que ficaram gravadas são limpas sozinhas.
+
+## Desfazer
+
+- **"Desfazer tudo" não trava mais numa tarefa que sumiu:** alguns programas (como o Google Updater) trocam a própria
+  tarefa agendada a cada atualização, e o Desfazer tudo acusava falha nela toda vez. Agora, se o Windows confirma que a
+  tarefa não existe mais, ela conta como devolvida.
+- **Mais seguro:** o Desfazer tudo e o desinstalador só devolvem o que o próprio Otimiza mudou. Qualquer outra coisa
+  que apareça no histórico é pulada e anotada no registro.
+
+## Licença, versão e atualização
+
+- A barra do app não mostra mais "compilação local" na versão oficial, e os Ajustes não avisam mais que falta a
+  conferência online da licença.
+- Chave vencida: o aviso diz a data em português e o que fazer (renovar no Discord com o código desta máquina). Uma
+  chave vencida ou de outra máquina não recebe mais o conselho de "conferir se copiou a chave inteira".
+- Os Ajustes não dizem mais "é a mais nova" antes de conferir, nem quando a conferência falha.
+- O botão da versão nova só abre a página oficial do Otimiza.
+- Bibliotecas atualizadas, sem nenhuma falha de segurança conhecida.
+
 Se você foi afetado, não precisa fazer nada: é só atualizar. Para o Frame Boost dobrar liso de verdade, deixe o FPS
-base travado na metade dos Hz (toque em "Travar em 72" com o Otimiza aberto como administrador e reabra o jogo).
+base travado na metade dos Hz (toque em "Travar em 72" com o Otimiza aberto como administrador e reabra o jogo). Se
+você instalou uma versão de teste da 1.0.15, instale esta por cima: o aviso de versão nova não aparece para ela.
 
 ---
 
