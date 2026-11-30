@@ -263,6 +263,50 @@ pub struct Guardada {
     pub atestado: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revogada: Option<super::licenca_online::Revogacao>,
+    /// O dia mais novo que o Otimiza já viu neste PC, "AAAA-MM-DD" (auditoria APP-5): atrasar o relógio não volta a
+    /// licença ou o atestado para antes dele. Também no registro (`VISTO_NO_REGISTRO`): apagar daqui não basta.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visto: Option<String>,
+}
+
+/// A cópia do `visto` no registro do usuário.
+const VISTO_NO_REGISTRO: (&str, &str) = (r"Software\Otimiza\Licenca", "Visto");
+
+#[cfg(target_os = "windows")]
+fn visto_do_registro() -> Option<String> {
+    winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+        .open_subkey(VISTO_NO_REGISTRO.0)
+        .ok()?
+        .get_value::<String, _>(VISTO_NO_REGISTRO.1)
+        .ok()
+        .filter(|v| chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").is_ok())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn visto_do_registro() -> Option<String> {
+    None
+}
+
+/// Falha aqui não tranca ninguém: o `visto` do arquivo continua valendo.
+#[cfg(target_os = "windows")]
+fn gravar_visto_no_registro(visto: &str) {
+    let gravou = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+        .create_subkey(VISTO_NO_REGISTRO.0)
+        .and_then(|(chave, _)| chave.set_value(VISTO_NO_REGISTRO.1, &visto.to_string()));
+    if let Err(e) = gravou {
+        crate::utils::Logger::warn(&format!("licença: não consegui guardar o dia visto no registro: {}", e));
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn gravar_visto_no_registro(_visto: &str) {}
+
+/// **Pura.** O mais novo dos dois `visto` (o do arquivo e o do registro).
+pub fn visto_mais_novo(arquivo: Option<String>, registro: Option<String>) -> Option<String> {
+    match (arquivo, registro) {
+        (Some(a), Some(r)) => Some(if r > a { r } else { a }),
+        (a, r) => a.or(r),
+    }
 }
 
 impl Guardada {
@@ -278,7 +322,13 @@ impl Guardada {
     /// `unwrap_or_default()` punha o portão de ativação na cara de quem já comprou, sem dizer que havia licença
     /// gravada.
     pub fn load() -> Leitura {
-        Self::ler(&Self::path())
+        match Self::ler(&Self::path()) {
+            Leitura::Ok(mut g) => {
+                g.visto = visto_mais_novo(g.visto.take(), visto_do_registro());
+                Leitura::Ok(g)
+            }
+            ilegivel => ilegivel,
+        }
     }
 
     /// Caminho por parâmetro: os testes não mexem no `%APPDATA%` de quem roda a esteira.
@@ -297,8 +347,13 @@ impl Guardada {
         }
     }
 
+    /// O registro recebe o `visto` exato (não o maior): a conferência online corrige um `visto` que ficou no futuro.
     pub fn save(&self) -> Result<(), String> {
-        Self::gravar(&Self::path(), self)
+        Self::gravar(&Self::path(), self)?;
+        if let Some(v) = &self.visto {
+            gravar_visto_no_registro(v);
+        }
+        Ok(())
     }
 
     /// ATÔMICA: um `licenca.json` truncado por queda de energia tranca o produto para quem pagou.
@@ -380,7 +435,23 @@ pub fn estado() -> Estado {
         return base;
     }
 
-    let hoje = hoje();
+    let Ok(publica) = chave_publica() else {
+        return Estado {
+            motivo: Some(Recusa::AssinaturaInvalida.explicacao()),
+            ..base
+        };
+    };
+    let mut guardada = guardada;
+    let hoje_local = hoje();
+    // O dia de hoje entra no `visto` (uma gravação por dia, no máximo).
+    if guardada.visto.as_deref().is_none_or(|v| hoje_local.as_str() > v) {
+        guardada.visto = Some(hoje_local.clone());
+        if let Err(e) = guardada.save() {
+            crate::utils::Logger::warn(&format!("licença: não consegui guardar o dia visto: {}", e));
+        }
+    }
+    let hoje = super::licenca_online::hoje_efetivo(publica, &guardada, &quem.id, &hoje_local);
+
     let dados = match conferir(&guardada.chave, &quem.id, &hoje) {
         Ok(dados) => dados,
         Err(recusa) => {
@@ -391,16 +462,17 @@ pub fn estado() -> Estado {
         }
     };
 
-    let online = chave_publica().map_err(|_| super::licenca_online::Falta::Invalido).and_then(|publica| {
-        super::licenca_online::politica(
-            publica,
-            super::licenca_online::endereco().is_some(),
-            super::licenca_online::EXIGE_ATESTADO,
-            &guardada,
-            &quem.id,
-            &hoje,
-        )
-    });
+    // A chave anterior fica de fora da exigência: o servidor não a conhece e nunca atestaria.
+    let da_chave_atual = conferir_com(publica, &guardada.chave, &quem.id, &hoje).is_ok();
+    let online = super::licenca_online::politica(
+        publica,
+        super::licenca_online::endereco().is_some(),
+        super::licenca_online::EXIGE_ATESTADO && da_chave_atual,
+        &guardada,
+        &quem.id,
+        &hoje,
+        &super::licenca_online::inicio_sem_atestado(&dados.emitida),
+    );
 
     match online {
         Ok(()) => Estado {
@@ -425,17 +497,22 @@ pub fn ativar(chave: &str) -> Result<Dados, String> {
 
     // O atestado é da chave anterior: a nova pede o dela. A revogação fica se for a MESMA chave colada de novo, ou
     // colar bastaria para desfazê-la.
-    let revogada = match Guardada::load() {
-        Leitura::Ok(antes) => antes
-            .revogada
-            .filter(|r| r.licenca == super::licenca_online::impressao_da_licenca(chave)),
-        Leitura::Ilegivel(_) => None,
+    // O `visto` é do PC, não da chave: trocar de chave não volta o relógio.
+    let (revogada, visto) = match Guardada::load() {
+        Leitura::Ok(antes) => (
+            antes
+                .revogada
+                .filter(|r| r.licenca == super::licenca_online::impressao_da_licenca(chave)),
+            antes.visto,
+        ),
+        Leitura::Ilegivel(_) => (None, visto_do_registro()),
     };
 
     Guardada {
         chave: chave.trim().to_string(),
         atestado: None,
         revogada,
+        visto,
     }
     .save()?;
 

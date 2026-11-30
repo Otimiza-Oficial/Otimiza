@@ -8,8 +8,64 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Segunda etapa: só depois de o bot responder em produção e de a primeira etapa mostrar que os clientes renovam.
-pub const EXIGE_ATESTADO: bool = false;
+/// Segunda etapa, ligada na 1.0.16 (auditoria APP-4: sem ela, bloquear a API no `hosts` mantinha uma chave revogada
+/// valendo para sempre). Só para chave assinada com a chave ATUAL: o servidor confere só a assinatura e atesta toda
+/// chave dela; as da chave anterior ele não conhece (`licenca_desconhecida`, conferido em 30/11/2026), e ficam como
+/// estavam. Quem está sem internet não é trancado na hora: ver `FOLGA_DIAS` e `PRAZO_SEM_ATESTADO_DIAS`.
+pub const EXIGE_ATESTADO: bool = true;
+
+/// O atestado vencido ainda vale estes dias. Com a renovação a partir de 23 dias do fim, quem fica sem internet tem
+/// de 30 a 37 dias desde a última conferência que deu certo.
+pub const FOLGA_DIAS: i64 = 7;
+
+/// Sem atestado nenhum guardado (ativou sem internet, ou nunca conseguiu falar com o servidor): prazo para a primeira
+/// conferência, contado do dia mais novo entre a emissão da chave e a compilação desta versão. As duas datas vêm de
+/// fonte que o cliente não edita (a chave é assinada; a compilação está no executável).
+pub const PRAZO_SEM_ATESTADO_DIAS: i64 = 30;
+
+/// O dia em que este executável foi compilado (`build.rs`), "AAAA-MM-DD".
+pub const DATA_DA_COMPILACAO: &str = env!("OTIMIZA_DATA_DA_COMPILACAO");
+
+/// **Pura.** "AAAA-MM-DD" mais `dias`. Data ilegível é `None`.
+pub fn mais_dias(data: &str, dias: i64) -> Option<String> {
+    chrono::NaiveDate::parse_from_str(data.trim(), "%Y-%m-%d")
+        .ok()
+        .and_then(|d| d.checked_add_signed(chrono::Duration::days(dias)))
+        .map(|d| d.format("%Y-%m-%d").to_string())
+}
+
+fn data_valida(data: &str) -> bool {
+    chrono::NaiveDate::parse_from_str(data.trim(), "%Y-%m-%d").is_ok()
+}
+
+/// **Pura.** O "hoje" que vale para os prazos da licença (auditoria APP-5): o do relógio do Windows, mas nunca antes da
+/// data do servidor no atestado guardado (assinada) nem do dia mais novo que o Otimiza já viu (`visto`). Atrasar o
+/// relógio deixa de segurar uma licença com vencimento ou um atestado vencido. Um `visto` no futuro (relógio que já
+/// esteve adiantado) é corrigido na próxima conferência online, que grava a data do servidor no lugar.
+pub fn hoje_efetivo(
+    publica: ed25519_dalek::VerifyingKey,
+    guardada: &super::licenca::Guardada,
+    maquina: &str,
+    hoje_local: &str,
+) -> String {
+    let mut hoje = hoje_local.to_string();
+    if let Some(visto) = guardada.visto.as_deref().filter(|v| data_valida(v)) {
+        if visto > hoje.as_str() {
+            hoje = visto.to_string();
+        }
+    }
+    if let Some(a) = guardada
+        .atestado
+        .as_deref()
+        .and_then(|t| identidade_do_atestado(publica, t, &guardada.chave, maquina).ok())
+        .filter(|a| data_valida(&a.emitido))
+    {
+        if a.emitido > hoje {
+            hoje = a.emitido;
+        }
+    }
+    hoje
+}
 
 /// Renova quando falta menos que isto para vencer: o bot dá 30 dias, então uma semana sem rede não tranca ninguém.
 const RENOVAR_COM_DIAS: i64 = 23;
@@ -65,7 +121,8 @@ impl Falta {
                 .to_string(),
             Falta::Vencido { em } => format!(
                 "A confirmação desta licença venceu em {}. Conecte o computador à internet e abra o \
-                 Otimiza de novo para renovar.",
+                 Otimiza de novo para renovar. Se ele já está na internet, confira se a data e a hora do Windows \
+                 estão certas.",
                 super::licenca::data_br(em)
             ),
             Falta::Revogada { motivo } => format!(
@@ -83,6 +140,22 @@ pub fn impressao_da_licenca(chave: &str) -> String {
     super::licenca::hex_sha256(limpa.as_bytes())
 }
 
+/// **Pura.** Assinatura antes de tudo; depois tipo, máquina e licença. Sem olhar a data.
+fn identidade_do_atestado(
+    publica: ed25519_dalek::VerifyingKey,
+    texto: &str,
+    chave: &str,
+    maquina: &str,
+) -> Result<Atestado, Falta> {
+    let bytes = super::licenca::conferir_assinatura(publica, texto).map_err(|_| Falta::Invalido)?;
+    let a: Atestado = serde_json::from_slice(&bytes).map_err(|_| Falta::Invalido)?;
+
+    if a.tipo != TIPO || a.maquina != maquina || a.licenca != impressao_da_licenca(chave) {
+        return Err(Falta::Invalido);
+    }
+    Ok(a)
+}
+
 /// **Pura.** Assinatura antes de tudo; depois tipo, máquina, licença e prazo.
 pub fn conferir(
     publica: ed25519_dalek::VerifyingKey,
@@ -91,12 +164,7 @@ pub fn conferir(
     maquina: &str,
     hoje: &str,
 ) -> Result<Atestado, Falta> {
-    let bytes = super::licenca::conferir_assinatura(publica, texto).map_err(|_| Falta::Invalido)?;
-    let a: Atestado = serde_json::from_slice(&bytes).map_err(|_| Falta::Invalido)?;
-
-    if a.tipo != TIPO || a.maquina != maquina || a.licenca != impressao_da_licenca(chave) {
-        return Err(Falta::Invalido);
-    }
+    let a = identidade_do_atestado(publica, texto, chave, maquina)?;
 
     if hoje > a.valido_ate.as_str() {
         return Err(Falta::Vencido {
@@ -116,6 +184,7 @@ pub fn politica(
     guardada: &super::licenca::Guardada,
     maquina: &str,
     hoje: &str,
+    inicio_sem_atestado: &str,
 ) -> Result<(), Falta> {
     if !ligado {
         return Ok(());
@@ -133,8 +202,45 @@ pub fn politica(
         return Ok(());
     }
 
-    let texto = guardada.atestado.as_deref().ok_or(Falta::Ausente)?;
-    conferir(publica, texto, &guardada.chave, maquina, hoje).map(|_| ())
+    // Ainda no prazo da primeira conferência: vale com ou sem atestado.
+    let fim_sem_atestado = mais_dias(inicio_sem_atestado, PRAZO_SEM_ATESTADO_DIAS);
+    let no_prazo = fim_sem_atestado.as_deref().is_some_and(|fim| hoje <= fim);
+
+    let Some(a) = guardada
+        .atestado
+        .as_deref()
+        .and_then(|t| identidade_do_atestado(publica, t, &guardada.chave, maquina).ok())
+    else {
+        return if no_prazo { Ok(()) } else { Err(Falta::Ausente) };
+    };
+
+    let limite = mais_dias(&a.valido_ate, FOLGA_DIAS).ok_or(Falta::Invalido)?;
+    if hoje <= limite.as_str() || no_prazo {
+        Ok(())
+    } else {
+        Err(Falta::Vencido { em: limite })
+    }
+}
+
+/// **Pura.** O atestado que acabou de chegar: assinatura e identidade, e as datas legíveis e na ordem.
+pub fn atestado_do_servidor(
+    publica: ed25519_dalek::VerifyingKey,
+    texto: &str,
+    chave: &str,
+    maquina: &str,
+) -> Option<Atestado> {
+    identidade_do_atestado(publica, texto, chave, maquina)
+        .ok()
+        .filter(|a| data_valida(&a.emitido) && data_valida(&a.valido_ate) && a.valido_ate >= a.emitido)
+}
+
+/// O início do prazo sem atestado: o dia mais novo entre a emissão da chave e a compilação desta versão.
+pub fn inicio_sem_atestado(emitida: &str) -> String {
+    if data_valida(emitida) && emitida > DATA_DA_COMPILACAO {
+        emitida.to_string()
+    } else {
+        DATA_DA_COMPILACAO.to_string()
+    }
 }
 
 /// Precisa pedir outro? Sem atestado, inválido, ou a menos de `RENOVAR_COM_DIAS` do fim.
@@ -235,7 +341,13 @@ pub async fn renovar_se_preciso() {
     if super::licenca::conferir(&guardada.chave, &quem.id, &hoje_txt).is_err() {
         return;
     }
-    if !precisa_renovar(publica, &guardada, &quem.id, hoje) {
+    // Pelo hoje efetivo: com o relógio atrasado o atestado pareceria em dia e nunca seria renovado.
+    let efetivo = chrono::NaiveDate::parse_from_str(
+        &hoje_efetivo(publica, &guardada, &quem.id, &hoje_txt),
+        "%Y-%m-%d",
+    )
+    .unwrap_or(hoje);
+    if !precisa_renovar(publica, &guardada, &quem.id, efetivo) {
         return;
     }
 
@@ -297,11 +409,14 @@ pub async fn renovar_se_preciso() {
         nova.atestado = None;
         nova.revogada = Some(r);
     } else if let Some(texto) = corpo.atestado.filter(|_| status.is_success()) {
-        // Conferido antes de gravar: resposta forjada no caminho não entra no disco.
-        if conferir(publica, &texto, &guardada.chave, &quem.id, &hoje_txt).is_err() {
+        // Conferido antes de gravar: resposta forjada no caminho não entra no disco. A data é a do servidor, e não a
+        // do relógio daqui: com o relógio adiantado, o atestado novo seria recusado e nada corrigiria o `visto`.
+        let Some(a) = atestado_do_servidor(publica, &texto, &guardada.chave, &quem.id) else {
             crate::utils::Logger::warn("licença online: o atestado recebido não confere; ignorado");
             return;
-        }
+        };
+        // O dia do servidor passa a ser o mais novo já visto: corrige um `visto` que ficou no futuro.
+        nova.visto = Some(a.emitido);
         nova.atestado = Some(texto);
         nova.revogada = None;
     } else {

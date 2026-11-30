@@ -8,6 +8,8 @@ use ed25519_dalek::{Signer, SigningKey, VerifyingKey};
 
 const M: &str = "OTZ-WPYY-0J4F-77AB";
 const CHAVE: &str = "eyJsaWNlbmNhIjoxfQ.YXNzaW5hdHVyYQ";
+/// Início do prazo sem atestado já passado há muito: a política fica só com o atestado.
+const ANTIGO: &str = "2000-01-01";
 
 fn par() -> (SigningKey, VerifyingKey) {
     let mut semente = [0u8; 32];
@@ -58,6 +60,7 @@ fn guardada(atestado: Option<String>) -> Guardada {
         chave: CHAVE.to_string(),
         atestado,
         revogada: None,
+        visto: None,
     }
 }
 
@@ -143,7 +146,7 @@ fn desligado_nada_muda_para_o_cliente() {
         licenca: impressao_da_licenca(CHAVE),
         motivo: "teste".to_string(),
     });
-    assert!(politica(publica, false, true, &g, M, "2026-10-10").is_ok());
+    assert!(politica(publica, false, true, &g, M, "2026-10-10", ANTIGO).is_ok());
 }
 
 #[test]
@@ -155,7 +158,7 @@ fn revogada_tranca_mesmo_sem_exigir_atestado() {
         motivo: "chave repassada".to_string(),
     });
     assert!(matches!(
-        politica(publica, true, false, &g, M, "2026-10-10"),
+        politica(publica, true, false, &g, M, "2026-10-10", ANTIGO),
         Err(Falta::Revogada { .. })
     ));
 }
@@ -168,19 +171,19 @@ fn revogacao_de_outra_chave_nao_tranca_a_nova() {
         licenca: impressao_da_licenca("chave.antiga"),
         motivo: "trocada".to_string(),
     });
-    assert!(politica(publica, true, false, &g, M, "2026-10-10").is_ok());
+    assert!(politica(publica, true, false, &g, M, "2026-10-10", ANTIGO).is_ok());
 }
 
 #[test]
 fn exigido_sem_atestado_tranca_e_com_atestado_abre() {
     let (privada, publica) = par();
     assert_eq!(
-        politica(publica, true, true, &guardada(None), M, "2026-10-10").unwrap_err(),
+        politica(publica, true, true, &guardada(None), M, "2026-10-10", ANTIGO).unwrap_err(),
         Falta::Ausente
     );
 
     let a = atestado(&privada, M, CHAVE, "2026-10-01", "2026-10-31");
-    assert!(politica(publica, true, true, &guardada(Some(a)), M, "2026-10-10").is_ok());
+    assert!(politica(publica, true, true, &guardada(Some(a)), M, "2026-10-10", ANTIGO).is_ok());
 }
 
 #[test]
@@ -351,4 +354,81 @@ fn o_atestado_e_a_revogacao_do_bot_conferem_aqui() {
     let r = super::conferir_revogacao(publica, revogacao, chave, maquina).expect("a revogação do bot tem de conferir");
     assert_eq!(r.motivo, "chave repassada");
     assert!(super::conferir_revogacao(publica, revogacao, chave, "OTZ-ZZZZ-ZZZZ-ZZZZ").is_none());
+}
+
+/// APP-4: sem internet não tranca na hora. O atestado vencido vale mais `FOLGA_DIAS`, e quem nunca teve um tem
+/// `PRAZO_SEM_ATESTADO_DIAS` desde a emissão da chave ou a compilação; passou disso, tranca (bloquear a API no `hosts`
+/// não segura mais uma chave revogada).
+#[test]
+fn sem_internet_tem_folga_e_depois_tranca() {
+    let (privada, publica) = par();
+    let a = atestado(&privada, M, CHAVE, "2026-10-01", "2026-10-31");
+    let g = guardada(Some(a));
+    assert!(politica(publica, true, true, &g, M, "2026-11-07", ANTIGO).is_ok());
+    assert_eq!(
+        politica(publica, true, true, &g, M, "2026-11-08", ANTIGO).unwrap_err(),
+        Falta::Vencido { em: "2026-11-07".to_string() }
+    );
+
+    // Nunca conferiu: 30 dias a partir do início.
+    assert!(politica(publica, true, true, &guardada(None), M, "2026-12-31", "2026-12-01").is_ok());
+    assert_eq!(
+        politica(publica, true, true, &guardada(None), M, "2027-01-01", "2026-12-01").unwrap_err(),
+        Falta::Ausente
+    );
+    // Atestado vencido, mas a versão acabou de chegar: o prazo novo vale.
+    assert!(politica(publica, true, true, &g, M, "2026-12-20", "2026-12-01").is_ok());
+}
+
+/// APP-5: atrasar o relógio não volta para antes da data do servidor nem do dia mais novo já visto.
+#[test]
+fn relogio_atrasado_nao_volta_o_hoje() {
+    let (privada, publica) = par();
+    let a = atestado(&privada, M, CHAVE, "2026-11-20", "2026-12-20");
+    let mut g = guardada(Some(a));
+    assert_eq!(hoje_efetivo(publica, &g, M, "2026-01-01"), "2026-11-20");
+    g.visto = Some("2027-02-01".to_string());
+    assert_eq!(hoje_efetivo(publica, &g, M, "2026-01-01"), "2027-02-01");
+    // E com o relógio atrasado o atestado deixa de parecer em dia.
+    let efetivo = hoje_efetivo(publica, &g, M, "2026-12-01");
+    assert!(politica(publica, true, true, &g, M, &efetivo, ANTIGO).is_err());
+    // Relógio certo e à frente de tudo: vale o relógio.
+    g.visto = None;
+    assert_eq!(hoje_efetivo(publica, &g, M, "2026-12-01"), "2026-12-01");
+    // `visto` ilegível ou atestado de outra máquina não contam.
+    g.visto = Some("amanhã".to_string());
+    let de_outra = atestado(&privada, "OTZ-OUTR-AMAQ-UINA", CHAVE, "2027-05-01", "2027-06-01");
+    g.atestado = Some(de_outra);
+    assert_eq!(hoje_efetivo(publica, &g, M, "2026-12-01"), "2026-12-01");
+}
+
+#[test]
+fn o_atestado_novo_vale_pela_data_do_servidor() {
+    let (privada, publica) = par();
+    let a = atestado(&privada, M, CHAVE, "2026-11-20", "2026-12-20");
+    let aceito = atestado_do_servidor(publica, &a, CHAVE, M).expect("atestado do servidor");
+    assert_eq!(aceito.emitido, "2026-11-20");
+    let invertido = atestado(&privada, M, CHAVE, "2026-12-20", "2026-11-20");
+    assert!(atestado_do_servidor(publica, &invertido, CHAVE, M).is_none());
+    let (outra, _) = par();
+    assert!(atestado_do_servidor(publica, &atestado(&outra, M, CHAVE, "2026-11-20", "2026-12-20"), CHAVE, M).is_none());
+}
+
+#[test]
+fn o_inicio_sem_atestado_e_o_mais_novo_entre_emissao_e_compilacao() {
+    assert_eq!(inicio_sem_atestado("1999-01-01"), DATA_DA_COMPILACAO);
+    assert_eq!(inicio_sem_atestado("2999-01-01"), "2999-01-01");
+    assert_eq!(inicio_sem_atestado("sei lá"), DATA_DA_COMPILACAO);
+    assert_eq!(mais_dias("2026-12-31", 1).as_deref(), Some("2027-01-01"));
+    assert!(chrono::NaiveDate::parse_from_str(DATA_DA_COMPILACAO, "%Y-%m-%d").is_ok());
+}
+
+#[test]
+fn o_visto_mais_novo_vence_entre_arquivo_e_registro() {
+    use crate::modules::licenca::visto_mais_novo;
+    let s = |t: &str| Some(t.to_string());
+    assert_eq!(visto_mais_novo(s("2026-11-01"), s("2026-12-01")), s("2026-12-01"));
+    assert_eq!(visto_mais_novo(s("2026-12-01"), None), s("2026-12-01"));
+    assert_eq!(visto_mais_novo(None, s("2026-12-01")), s("2026-12-01"));
+    assert_eq!(visto_mais_novo(None, None), None);
 }
