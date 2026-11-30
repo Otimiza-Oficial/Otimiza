@@ -24,6 +24,7 @@ pub mod contadousuario;
 pub mod cpugeracao;
 pub mod cpuset;
 pub mod crashes;
+pub mod desfazer_seguro;
 pub mod deteccao;
 pub mod devices;
 pub mod discodojogo;
@@ -2922,6 +2923,12 @@ fn revert_changes(changes: &[ChangeRecord]) -> Result<(), Vec<String>> {
     let mut sincronizar_interface = false;
 
     for change in changes.iter().rev() {
+        // O histórico é arquivo que o usuário comum edita, e isto roda como administrador (APP-1).
+        if let Err(motivo) = desfazer_seguro::conferir(change) {
+            crate::utils::Logger::warn(&format!("desfazer: {}", motivo));
+            errors.push(motivo);
+            continue;
+        }
         crate::utils::Logger::info(&format!("desfazendo: {}", change.describe()));
 
         let result = match change {
@@ -3744,8 +3751,10 @@ mod tests {
     #[test]
     fn desfazer_a_configuracao_do_jogo_devolve_o_arquivo_inteiro() {
         let dir = std::env::temp_dir().join(format!("otz-conf-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("criar pasta de teste");
-        let alvo = dir.join("settings.xml");
+        // O desfazer só devolve arquivo de configuração de jogo conhecido (`desfazer_seguro`): o caminho imita o do GTA V.
+        let pasta = dir.join("Rockstar Games").join("GTA V");
+        std::fs::create_dir_all(&pasta).expect("criar pasta de teste");
+        let alvo = pasta.join("settings.xml");
 
         let original =
             "<Settings>\r\n  <MSAA value=\"4\" />\r\n  <!-- resolução -->\r\n</Settings>\r\n";
@@ -3775,8 +3784,10 @@ mod tests {
     #[test]
     fn desfazer_apaga_o_arquivo_que_o_otimiza_criou() {
         let dir = std::env::temp_dir().join(format!("otz-conf-novo-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("criar pasta de teste");
-        let alvo = dir.join("settings.xml");
+        // O desfazer só devolve arquivo de configuração de jogo conhecido (`desfazer_seguro`): o caminho imita o do GTA V.
+        let pasta = dir.join("Rockstar Games").join("GTA V");
+        std::fs::create_dir_all(&pasta).expect("criar pasta de teste");
+        let alvo = pasta.join("settings.xml");
 
         std::fs::write(&alvo, "<Settings/>").expect("criar o arquivo");
 

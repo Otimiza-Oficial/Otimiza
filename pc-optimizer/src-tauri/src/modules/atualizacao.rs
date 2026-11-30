@@ -133,8 +133,16 @@ pub async fn consultar_ultima() -> Option<UltimaVersao> {
         pagina: corpo
             .get("html_url")
             .and_then(|v| v.as_str())
-            .map(str::to_string),
+            .and_then(pagina_confiavel),
     })
+}
+
+/// **Pura.** O botão "Ver a versão nova" abre este endereço no navegador: só passa a página de versão do próprio
+/// repositório, por `https`. Resposta adulterada no caminho (proxy, DNS) não vira link para outro site.
+fn pagina_confiavel(url: &str) -> Option<String> {
+    let url = url.trim();
+    let prefixo = format!("https://github.com/{REPOSITORIO}/releases/");
+    (url.starts_with(&prefixo) && !url.contains(['"', '<', '>', ' ', '\\'])).then(|| url.to_string())
 }
 
 #[cfg(test)]
@@ -165,6 +173,15 @@ mod tests {
     #[test]
     fn a_nova_geracao_e_atualizacao_para_quem_esta_na_3() {
         assert_eq!(comparar("3.6.0", "4.0.0"), Comparacao::HaVersaoNova);
+    }
+
+    #[test]
+    fn so_abre_a_pagina_de_versao_do_proprio_repositorio() {
+        assert!(pagina_confiavel("https://github.com/Otimiza-Oficial/Otimiza/releases/tag/v4.0.16").is_some());
+        assert!(pagina_confiavel("http://github.com/Otimiza-Oficial/Otimiza/releases/tag/v4.0.16").is_none());
+        assert!(pagina_confiavel("https://github.com/outro/Otimiza/releases/tag/v4.0.16").is_none());
+        assert!(pagina_confiavel("https://github.com.mal.com/Otimiza-Oficial/Otimiza/releases/").is_none());
+        assert!(pagina_confiavel("javascript:alert(1)").is_none());
     }
 
     #[test]
