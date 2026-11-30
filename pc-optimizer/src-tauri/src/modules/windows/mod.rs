@@ -2975,7 +2975,7 @@ fn revert_changes(changes: &[ChangeRecord]) -> Result<(), Vec<String>> {
                 path,
                 name,
                 previously_enabled,
-            } => tasks::definir_estado(path, name, *previously_enabled).map(|_| ()),
+            } => tasks::restaurar(path, name, *previously_enabled),
 
             ChangeRecord::RefreshRate {
                 device,

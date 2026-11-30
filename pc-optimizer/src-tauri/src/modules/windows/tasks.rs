@@ -103,9 +103,53 @@ pub fn definir_estado(path: &str, name: &str, ligar: bool) -> Result<ChangeRecor
     })
 }
 
+/// A tarefa ainda existe? `None` quando o Agendador não respondeu.
+fn existe(path: &str, name: &str) -> Option<bool> {
+    let script = format!(
+        "if (Get-ScheduledTask -TaskPath '{}' -TaskName '{}' -ErrorAction SilentlyContinue) {{ 'sim' }} else {{ 'nao' }}",
+        path.replace('\'', "''"),
+        name.replace('\'', "''")
+    );
+    match shell::powershell_checked(&script).ok()?.trim() {
+        "sim" => Some(true),
+        "nao" => Some(false),
+        _ => None,
+    }
+}
+
+/// **Pura.** O desfazer de uma tarefa que não existe mais conta como feito: não há o que devolver. O Google Updater
+/// troca a própria tarefa a cada versão (`GoogleUpdaterTaskSystem157…` virou `…159…` no PC do dono), e o desfazer
+/// dela falhava para sempre no "Desfazer tudo" (log de 21/11). Só com o Agendador dizendo que ela sumiu: sem resposta,
+/// a falha fica.
+pub fn sumiu_depois_de_mexer(existe: Option<bool>) -> bool {
+    existe == Some(false)
+}
+
+/// Devolve a tarefa ao estado anterior.
+pub fn restaurar(path: &str, name: &str, previously_enabled: bool) -> Result<(), String> {
+    match definir_estado(path, name, previously_enabled) {
+        Ok(_) => Ok(()),
+        Err(e) if sumiu_depois_de_mexer(existe(path, name)) => {
+            crate::utils::Logger::info(&format!(
+                "tarefa `{}` não existe mais (o programa a trocou ou foi desinstalado): nada a devolver ({})",
+                name, e
+            ));
+            Ok(())
+        }
+        Err(e) => Err(e),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tarefa_que_sumiu_conta_como_devolvida_so_com_o_agendador_dizendo() {
+        assert!(sumiu_depois_de_mexer(Some(false)));
+        assert!(!sumiu_depois_de_mexer(Some(true)), "existe e falhou: falha de verdade");
+        assert!(!sumiu_depois_de_mexer(None), "Agendador mudo: não dá para dizer que sumiu");
+    }
 
     #[test]
     fn caminho_identifica_tarefa_do_windows() {
