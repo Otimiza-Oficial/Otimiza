@@ -17,7 +17,7 @@ Otimiza → Salvar em Downloads** (`Otimiza-log-<data>.txt`, os dois arquivos
 juntos, sem o nome de usuário). Antes disso: `%APPDATA%\pc-optimizer` no
 Win+R.
 
-Versões: interna `4.0.X` = a que o cliente vê `1.0.X` (4.0.0 = "1.0").
+Versões: interna `4.0.X` = a que o cliente vê `1.0.X` (4.0.0 = "1.0"), até a 4.0.15. O lançamento oficial (1/12/2026) é a 5.0.0 = "1.0.0", e depois `5.0.X` = `1.0.X`: um log com "4.0.5" e outro com "5.0.5" são versões diferentes.
 
 ## Passos (L = caminho do log)
 

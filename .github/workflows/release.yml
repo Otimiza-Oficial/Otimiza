@@ -124,6 +124,15 @@ jobs:
           versao="${versao%%-*}"
           no_cargo=$(grep -m1 '^version = ' pc-optimizer/src-tauri/Cargo.toml | cut -d'"' -f2)
 
+          # A ÚNICA EXCEÇÃO: o lançamento oficial (1/12/2026) sai com a tag `v1.0.0`, o nome que o cliente vê, e o
+          # executável 5.0.0. O aviso de atualização compara o número do executável com a tag do latest: 4.0.15 e
+          # 5.0.0 contra 1.0.0 não acusam nada, e a próxima (tag `v5.0.1`) aparece para todos. Uma tag `v1.0.X`
+          # depois desta sumiria para quem tem a 4.0.x, por isso a exceção vale só para este par.
+          if [ "$GITHUB_REF_NAME" = "v1.0.0" ] && [ "$no_cargo" = "5.0.0" ]; then
+            echo "Lançamento: a tag v1.0.0 leva o executável 5.0.0 (exibido 1.0.0)."
+            exit 0
+          fi
+
           if [ "$versao" != "$no_cargo" ]; then
             echo "::error::A tag diz $versao e o Cargo.toml diz $no_cargo."
             echo ""
