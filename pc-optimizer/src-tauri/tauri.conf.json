@@ -83,7 +83,7 @@
           "PortugueseBR"
         ],
         "displayLanguageSelector": false,
-        "installMode": "currentUser",
+        "installMode": "perMachine",
         "installerHooks": "./windows/hooks.nsh"
       }
     },
