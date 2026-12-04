@@ -10,13 +10,13 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@mercadopago/sdk-react": "1.1.0",
+    "@mercadopago/sdk-react": "1.2.0",
     "framer-motion": "^14.14.0",
-    "lucide-react": "^1.74.0",
+    "lucide-react": "^1.85.0",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "simple-icons": "^16.38.0"
+    "simple-icons": "^16.39.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
