@@ -1,0 +1,4 @@
+User-Agent: *
+Allow: /
+
+Sitemap: https://otimizaoficial.com.br/sitemap.xml
