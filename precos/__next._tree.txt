@@ -1,0 +1,5 @@
+:HL["/Otimiza/_next/static/chunks/099r_kn-y3yrs.css","style"]
+:HL["/Otimiza/_next/static/media/605ce01b664af129-s.p.0wgildi0cnwt9.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"precos","h":64,"c":"$Q2"}]]
+0:{"b":"jMNkohmF0x7LxIb7Zyz4M","t":{"t":{"s":"","h":16,"c":"$Q1"}}}

@@ -1,7 +1,5 @@
-:HL["/Otimiza/_next/static/chunks/00sc05jy9ba35.css","style"]
-:HL["/Otimiza/_next/static/media/07a39a8a4660cc7c-s.p.0r6juujl39pe6.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/Otimiza/_next/static/chunks/099r_kn-y3yrs.css","style"]
 :HL["/Otimiza/_next/static/media/605ce01b664af129-s.p.0wgildi0cnwt9.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
-:HL["/Otimiza/_next/static/media/d8aeca813a9ab546-s.p.18rizl4rsrl42.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 2:[["children",{"s":"__PAGE__","h":160}]]
-1:[["children",{"s":"painel","h":96,"c":"$Q2"}]]
-0:{"b":"t_-XbIMMyFPxyK5FTgEp3","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+1:[["children",{"s":"painel","h":64,"c":"$Q2"}]]
+0:{"b":"jMNkohmF0x7LxIb7Zyz4M","t":{"t":{"s":"","h":16,"c":"$Q1"}}}
